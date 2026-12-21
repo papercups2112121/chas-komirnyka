@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Журнал дій">
+<meta name="theme-color" content="#3B82C4">
+<meta name="format-detection" content="telephone=no, date=no, email=no">
+<title>Журнал дій — комірник</title>
+<style>
+  :root {
+    --blue: #3B82C4;
+    --green: #2FA86A;
+    --green-active: #268F58;
+    --red: #D9534F;
+    --red-active: #C2423E;
+    --bg: #F4F6F8;
+    --card: #FFFFFF;
+    --text: #1F2933;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%;
+    overscroll-behavior-y: contain;
+  }
+  body {
+    margin: 0; font-family: -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    background: var(--bg); color: var(--text);
+    display: flex; flex-direction: column; align-items: center;
+    min-height: 100dvh;
+    padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    -webkit-text-size-adjust: 100%;
+  }
+  .card {
+    background: var(--card); border-radius: 16px; padding: 24px;
+    width: 100%; max-width: 480px; box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    margin-top: 10px;
+  }
+  h1 { font-size: 20px; margin: 0 0 16px; text-align: center; }
+  input[type=text], input[type=password], input[type=date] {
+    width: 100%; padding: 16px 14px; font-size: 16px; border-radius: 10px;
+    border: 1px solid #CBD2D9; margin-bottom: 14px; -webkit-appearance: none; appearance: none;
+  }
+  input[type=text]:focus, input[type=password]:focus {
+    outline: none; border-color: var(--blue);
+  }
+  button {
+    width: 100%; padding: 18px; font-size: 18px; font-weight: 600;
+    border: none; border-radius: 12px; cursor: pointer; color: white;
+    touch-action: manipulation; user-select: none;
+    transition: transform 0.08s ease, filter 0.08s ease;
+  }
+  button:active { transform: scale(0.98); }
+  button:disabled { opacity: 0.6; }
+  .btn-start { background: var(--green); }
+  .btn-start:active:not(:disabled) { background: var(--green-active); }
+  .btn-end { background: var(--red); }
+  .btn-end:active:not(:disabled) { background: var(--red-active); }
+  .status-box { text-align: center; margin-bottom: 18px; }
+  .status-box .name { font-size: 19px; font-weight: 700; margin-bottom: 6px; word-break: break-word; }
+  .status-box .timer { font-size: 40px; font-weight: 700; color: var(--blue); font-variant-numeric: tabular-nums; letter-spacing: 1px; }
+  .status-box .since { font-size: 13px; color: #727B85; margin-top: 4px; }
+  .comment-view { font-size: 13px; color: #44505B; font-style: italic; margin-bottom: 4px; word-break: break-word; }
+  .msg { text-align: center; font-size: 14px; margin-top: 12px; min-height: 18px; }
+  .msg.error { color: var(--red); }
+  .msg.ok { color: var(--green); }
+  .table-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 14px; }
+  .admin-table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 13px; }
+  .admin-table th, .admin-table td { padding: 8px; border-bottom: 1px solid #E4E7EB; text-align: left; }
+  .admin-table tr.long { background: #FDEAEA; }
+  .admin-table tr.active { background: #EAF4FD; }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
+  .filters input { width: auto; margin-bottom: 0; padding: 10px 8px; }
+  .quick-btn {
+    padding: 10px 14px; border-radius: 8px; border: 1px solid #CBD2D9; background: white;
+    cursor: pointer; font-size: 13px; width: auto; color: var(--text); font-weight: 500;
+    touch-action: manipulation; -webkit-appearance: none; appearance: none;
+  }
+  .quick-btn.active { background: var(--blue); color: white; border-color: var(--blue); }
+  .summary { font-size: 13px; color: #44505B; margin-bottom: 8px; }
+
+  .reminder-banner {
+    position: fixed; top: max(12px, env(safe-area-inset-top)); left: 12px; right: 12px;
+    z-index: 1000; background: #D9A441; color: #3A2A00; border-radius: 14px;
+    padding: 16px; box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+    display: flex; flex-direction: column; gap: 10px;
+    animation: reminderPulse 1s ease-in-out infinite;
+  }
+  .reminder-banner .text { font-size: 16px; font-weight: 700; text-align: center; }
+  .reminder-banner button {
+    width: 100%; padding: 12px 14px; font-size: 15px; background: #3A2A00; color: white; border-radius: 10px;
+  }
+  .reminder-banner #reminderFinishBtn { background: var(--red); }
+  @keyframes reminderPulse {
+    0%, 100% { background: #D9A441; }
+    50% { background: #E8862B; }
+  }
+  .enable-notif-btn {
+    background: none; border: 1px solid #CBD2D9; color: #44505B;
+    font-size: 13px; font-weight: 500; padding: 10px; margin-top: 4px;
+  }
+  .ios-hint { font-size: 12px; color: #727B85; text-align: center; margin-top: 10px; line-height: 1.5; }
+
+  .combo-wrap { position: relative; }
+  .suggest-list {
+    position: absolute; left: 0; right: 0; top: 100%; margin-top: -10px;
+    background: white; border: 1px solid #CBD2D9; border-radius: 10px;
+    max-height: 220px; overflow-y: auto; z-index: 50;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.12); display: none;
+  }
+  .suggest-list.show { display: block; }
+  .suggest-item { padding: 13px 14px; font-size: 15px; border-bottom: 1px solid #EEF1F4; cursor: pointer; }
+  .suggest-item:last-child { border-bottom: none; }
+  .suggest-item:active { background: var(--bg); }
+
+  .action-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+  .action-row .aname { flex: 1; min-width: 140px; font-size: 14px; word-break: break-word; }
+  .action-row input[type=text] { width: 60px; flex-shrink: 0; margin-bottom: 0; padding: 10px 6px; text-align: center; font-size: 15px; }
+  .action-row .del-btn { width: auto; flex-shrink: 0; padding: 10px 12px; background: var(--red); font-size: 15px; }
+  .add-action-row { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .add-action-row input[type=text] { margin-bottom: 0; flex: 1; min-width: 120px; }
+  .add-action-row input.limit-field { max-width: 70px; flex: 0 0 70px; text-align: center; }
+  .add-action-row button { width: auto; flex-shrink: 0; padding: 0 18px; }
+</style>
+</head>
+<body>
+
+<div id="app"></div>
+
+<script>
+// ВСТАВ СЮДИ URL деплою Apps Script (Деплой → Керувати деплоями → Веб-застосунок → URL)
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx4jCkoTsKK2hcOV6c3A4WiPqncYdFY3A3s_-K-BqEt-ph_gnXEdCC6wjuXQO7WjLCn/exec';
+// Запасний поріг (хв) для звіту, якщо для конкретної дії ліміт ще не виставлено в адмінці
+const LONG_ACTION_THRESHOLD_MIN = 90;
+const REMINDER_TEXT = 'Ти ще робиш цю дію чи вже закінчив?';
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+const params = new URLSearchParams(location.search);
+const isAdmin = params.get('admin') === '1';
+
+async function callApi(payload) {
+  const res = await fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify(payload) });
+  return res.json();
+}
+
+function fmtDuration(min) {
+  if (min == null) return '—';
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return h > 0 ? `${h} год ${m} хв` : `${m} хв`;
+}
+
+function fmtTime(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return d.toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+}
+
+function hapticFeedback() {
+  if (navigator.vibrate) { navigator.vibrate(40); }
+}
+
+function escapeHtml(s) {
+  return (s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// ---------- OPERATOR VIEW ----------
+let timerInterval = null;
+let currentStart = null;
+let nextReminderMin = null;
+let actionListCache = [];
+let lastThresholdMin = null;
+
+const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+function notifButtonHtml() {
+  if (!('Notification' in window)) return '';
+  if (Notification.permission === 'granted') return '';
+  if (isIos && !isStandalone) {
+    return `<div class="ios-hint">Щоб нагадування показувались як push на iPhone — додай цю сторінку на головний екран (кнопка "Поділитися" → "На екран «Домівка»"), потім відкрий її звідти і дозволь сповіщення.</div>`;
+  }
+  return `<button class="enable-notif-btn" id="enableNotifBtn" type="button">🔔 Увімкнути нагадування-сповіщення</button>`;
+}
+
+function wireNotifButton() {
+  const btn = document.getElementById('enableNotifBtn');
+  if (btn) btn.onclick = () => { Notification.requestPermission().then(() => renderOperator({ active: !!currentStart, name: lastStatusName, start: currentStart ? currentStart.toISOString() : null, thresholdMin: lastThresholdMin })); };
+}
+
+let lastStatusName = '';
+
+function wireCombobox() {
+  const input = document.getElementById('nameInput');
+  const list = document.getElementById('suggestList');
+  if (!input || !list) return;
+  const refresh = () => {
+    const q = input.value.trim().toLocaleLowerCase('uk');
+    if (!q) { list.classList.remove('show'); list.innerHTML = ''; return; }
+    const matches = actionListCache.filter(a => a.name.toLocaleLowerCase('uk').includes(q)).slice(0, 8);
+    if (!matches.length) { list.classList.remove('show'); list.innerHTML = ''; return; }
+    list.innerHTML = matches.map(a => `<div class="suggest-item" data-name="${escapeHtml(a.name)}">${escapeHtml(a.name)}</div>`).join('');
+    list.classList.add('show');
+    list.querySelectorAll('.suggest-item').forEach(el => {
+      el.onmousedown = (e) => e.preventDefault(); // не дати інпуту втратити фокус до кліку
+      el.onclick = () => { input.value = el.dataset.name; list.classList.remove('show'); list.innerHTML = ''; };
+    });
+  };
+  input.addEventListener('input', refresh);
+  input.addEventListener('focus', refresh);
+  input.addEventListener('blur', () => { setTimeout(() => list.classList.remove('show'), 150); });
+}
+
+function renderOperator(status) {
+  clearInterval(timerInterval);
+  hideReminderBanner();
+  const app = document.getElementById('app');
+  if (status && status.active) {
+    currentStart = new Date(status.start);
+    lastStatusName = status.name;
+    lastThresholdMin = (status.thresholdMin != null) ? status.thresholdMin : null;
+    const elapsedMin = Math.floor((Date.now() - currentStart.getTime()) / 60000);
+    if (lastThresholdMin != null && lastThresholdMin > 0) {
+      nextReminderMin = lastThresholdMin;
+      while (nextReminderMin <= elapsedMin) nextReminderMin += lastThresholdMin;
+    } else {
+      nextReminderMin = null;
+    }
+    app.innerHTML = `
+      <div class="card">
+        <h1>Журнал дій</h1>
+        <div class="status-box">
+          <div class="name">${escapeHtml(status.name)}</div>
+          ${status.comment ? `<div class="comment-view">${escapeHtml(status.comment)}</div>` : ''}
+          <div class="timer" id="timer">00:00:00</div>
+          <div class="since">з ${fmtTime(status.start)}${lastThresholdMin != null ? ` · ліміт ${lastThresholdMin} хв` : ''}</div>
+        </div>
+        <input type="text" id="resultInput" placeholder="Результат (необов'язково, напр. 40 ящиків)" autocapitalize="sentences" autocomplete="off" enterkeyhint="done">
+        <button class="btn-end" id="endBtn">Завершити дію</button>
+        <div class="msg" id="msg"></div>
+        ${notifButtonHtml()}
+      </div>`;
+    document.getElementById('endBtn').onclick = onEnd;
+    document.getElementById('resultInput').addEventListener('keydown', e => { if (e.key === 'Enter') onEnd(); });
+    wireNotifButton();
+    tickTimer();
+    timerInterval = setInterval(tickTimer, 1000);
+  } else {
+    nextReminderMin = null;
+    app.innerHTML = `
+      <div class="card">
+        <h1>Журнал дій</h1>
+        <div class="combo-wrap">
+          <input type="text" id="nameInput" placeholder="Що зараз робиш? (почни вводити...)" autofocus autocapitalize="sentences" autocomplete="off" enterkeyhint="go">
+          <div class="suggest-list" id="suggestList"></div>
+        </div>
+        <input type="text" id="commentInput" placeholder="Уточнення / коментар (необов'язково)" autocapitalize="sentences" autocomplete="off" enterkeyhint="go">
+        <button class="btn-start" id="startBtn">Почати дію</button>
+        <div class="msg" id="msg"></div>
+        ${notifButtonHtml()}
+      </div>`;
+    document.getElementById('startBtn').onclick = onStart;
+    document.getElementById('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') onStart(); });
+    document.getElementById('commentInput').addEventListener('keydown', e => { if (e.key === 'Enter') onStart(); });
+    wireCombobox();
+    wireNotifButton();
+  }
+}
+
+function tickTimer() {
+  const el = document.getElementById('timer');
+  if (!el || !currentStart) return;
+  const diff = Math.max(0, Date.now() - currentStart.getTime());
+  const s = Math.floor(diff / 1000);
+  const hh = String(Math.floor(s / 3600)).padStart(2, '0');
+  const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+  const ss = String(s % 60).padStart(2, '0');
+  el.textContent = `${hh}:${mm}:${ss}`;
+
+  const elapsedMin = Math.floor(diff / 60000);
+  if (nextReminderMin !== null && elapsedMin >= nextReminderMin) {
+    fireReminder();
+    // Термін продовжується на той самий ліміт, що виставлено для цієї дії —
+    // і так по колу, поки дію не завершено
+    nextReminderMin += lastThresholdMin;
+  }
+}
+
+function fireReminder() {
+  if (navigator.vibrate) navigator.vibrate([250, 100, 250, 100, 250]);
+  if ('Notification' in window && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.ready.then(reg => {
+      reg.showNotification('Журнал дій', {
+        body: REMINDER_TEXT,
+        tag: 'komirnyk-reminder',
+        renotify: true,
+        vibrate: [250, 100, 250],
+        actions: [
+          { action: 'still', title: 'Так, ще роблю' },
+          { action: 'finish', title: 'Завершив' }
+        ]
+      });
+    }).catch(() => {});
+  }
+  showReminderBanner();
+}
+
+function showReminderBanner() {
+  hideReminderBanner();
+  const banner = document.createElement('div');
+  banner.className = 'reminder-banner';
+  banner.id = 'reminderBanner';
+  banner.innerHTML = `
+    <div class="text">${escapeHtml(REMINDER_TEXT)}</div>
+    <button type="button" id="reminderStillBtn">Так, ще роблю</button>
+    <button type="button" id="reminderFinishBtn">Завершив</button>`;
+  document.body.appendChild(banner);
+  document.getElementById('reminderStillBtn').onclick = hideReminderBanner;
+  document.getElementById('reminderFinishBtn').onclick = () => {
+    hideReminderBanner();
+    const msg = document.getElementById('msg');
+    if (msg) { msg.className = 'msg ok'; msg.textContent = 'ну то підтверди ледарю закриття дії . що далі плануєш ?'; }
+    const resultInput = document.getElementById('resultInput');
+    if (resultInput) resultInput.focus();
+  };
+}
+
+function hideReminderBanner() {
+  const el = document.getElementById('reminderBanner');
+  if (el) el.remove();
+}
+
+async function loadStatus() {
+  try {
+    const [status, list] = await Promise.all([
+      callApi({ action: 'getStatus' }),
+      callApi({ action: 'getActionList' })
+    ]);
+    actionListCache = Array.isArray(list) ? list : [];
+    renderOperator(status);
+  } catch (err) {
+    document.getElementById('app').innerHTML = `<div class="card"><div class="msg error">Помилка з'єднання. Перевір інтернет і спробуй знову.</div></div>`;
+  }
+}
+
+async function onStart() {
+  const input = document.getElementById('nameInput');
+  const commentInput = document.getElementById('commentInput');
+  const msg = document.getElementById('msg');
+  const name = input.value.trim();
+  const comment = commentInput ? commentInput.value.trim() : '';
+  if (!name) { msg.className = 'msg error'; msg.textContent = 'Введи, що робиш'; return; }
+  document.getElementById('startBtn').disabled = true;
+  const res = await callApi({ action: 'startAction', name, comment });
+  if (res.success) {
+    hapticFeedback();
+    loadStatus();
+  } else if (res.error === 'already_active') {
+    msg.className = 'msg error';
+    msg.textContent = `Вже активна дія "${res.active.name}" — спочатку заверши її`;
+    document.getElementById('startBtn').disabled = false;
+    setTimeout(loadStatus, 1200);
+  } else {
+    msg.className = 'msg error';
+    msg.textContent = res.error || 'Помилка';
+    document.getElementById('startBtn').disabled = false;
+  }
+}
+
+async function onEnd() {
+  document.getElementById('endBtn').disabled = true;
+  const resultInput = document.getElementById('resultInput');
+  const result = resultInput ? resultInput.value.trim() : '';
+  const res = await callApi({ action: 'endAction', result });
+  if (res.success) {
+    hapticFeedback();
+    loadStatus();
+  } else {
+    const msg = document.getElementById('msg');
+    msg.className = 'msg error';
+    msg.textContent = res.error || 'Помилка';
+    document.getElementById('endBtn').disabled = false;
+  }
+}
+
+// ---------- ADMIN VIEW ----------
+function renderAdminLogin() {
+  const app = document.getElementById('app');
+  app.innerHTML = `
+    <div class="card">
+      <h1>Звіт — вхід</h1>
+      <input type="password" id="pwInput" placeholder="Пароль">
+      <button class="btn-start" id="loginBtn">Увійти</button>
+      <div class="msg error" id="msg"></div>
+    </div>`;
+  document.getElementById('pwInput').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('loginBtn').click(); });
+  document.getElementById('loginBtn').onclick = async () => {
+    const pw = document.getElementById('pwInput').value;
+    const r = quickRange('today');
+    const res = await callApi({ action: 'getReport', password: pw, from: r.from, to: r.to });
+    if (res.success === false && res.error === 'Невірний пароль') {
+      document.getElementById('msg').textContent = 'Невірний пароль';
+    } else {
+      sessionStorage.setItem('admin_pw', pw);
+      renderAdminReport(r);
+    }
+  };
+}
+
+function dateStr(d) { return d.toISOString().slice(0, 10); }
+
+function quickRange(type) {
+  const today = new Date();
+  let from, to;
+  if (type === 'today') { from = to = today; }
+  else if (type === 'week') { from = new Date(today); from.setDate(today.getDate() - 6); to = today; }
+  else if (type === 'month') { from = new Date(today.getFullYear(), today.getMonth(), 1); to = today; }
+  else if (type === 'lastmonth') { from = new Date(today.getFullYear(), today.getMonth() - 1, 1); to = new Date(today.getFullYear(), today.getMonth(), 0); }
+  return { from: dateStr(from), to: dateStr(to) };
+}
+
+function adminTabsHtml(active) {
+  return `
+    <div class="filters">
+      <button class="quick-btn${active === 'report' ? ' active' : ''}" id="tabReport">📊 Звіт</button>
+      <button class="quick-btn${active === 'actions' ? ' active' : ''}" id="tabActions">📋 Список дій</button>
+    </div>`;
+}
+
+function wireAdminTabs() {
+  const tr = document.getElementById('tabReport');
+  const ta = document.getElementById('tabActions');
+  if (tr) tr.onclick = () => renderAdminReport();
+  if (ta) ta.onclick = () => renderAdminActionList();
+}
+
+async function renderAdminReport(range) {
+  const app = document.getElementById('app');
+  const pw = sessionStorage.getItem('admin_pw');
+  const r = range || quickRange('today');
+  app.innerHTML = `
+    <div class="card" style="max-width:720px;">
+      <h1>Звіт по діях комірника</h1>
+      ${adminTabsHtml('report')}
+      <div class="filters">
+        <button class="quick-btn" data-r="today">Сьогодні</button>
+        <button class="quick-btn" data-r="week">Тиждень</button>
+        <button class="quick-btn" data-r="month">Місяць</button>
+        <button class="quick-btn" data-r="lastmonth">Минулий місяць</button>
+        <input type="date" id="fromDate" value="${r.from}">
+        <input type="date" id="toDate" value="${r.to}">
+        <button class="quick-btn" id="applyBtn">Застосувати</button>
+        <button class="quick-btn" id="csvBtn">📊 CSV</button>
+      </div>
+      <div class="summary" id="summary">Завантаження...</div>
+      <table class="admin-table" id="table"></table>
+    </div>`;
+  wireAdminTabs();
+  document.querySelectorAll('.quick-btn[data-r]').forEach(b => {
+    b.onclick = () => { renderAdminReport(quickRange(b.dataset.r)); };
+  });
+  document.getElementById('applyBtn').onclick = () => {
+    renderAdminReport({ from: document.getElementById('fromDate').value, to: document.getElementById('toDate').value });
+  };
+
+  const res = await callApi({ action: 'getReport', password: pw, from: r.from, to: r.to });
+  if (!res.success) {
+    document.getElementById('summary').textContent = res.error;
+    return;
+  }
+  const rows = res.rows;
+  const effLimit = x => (x.limitMin != null ? x.limitMin : LONG_ACTION_THRESHOLD_MIN);
+  const totalMin = rows.reduce((s, x) => s + (x.durationMin || 0), 0);
+  const longCount = rows.filter(x => x.durationMin && x.durationMin > effLimit(x)).length;
+  document.getElementById('summary').innerHTML =
+    `Дій: ${rows.length} · Загальний час: ${fmtDuration(totalMin)} · Довгих дій: <b>${longCount}</b>`;
+
+  const table = document.getElementById('table');
+  table.innerHTML = `<tr><th>Дія</th><th>Коментар</th><th>Початок</th><th>Кінець</th><th>Тривалість</th><th>Результат</th></tr>` +
+    rows.map(x => {
+      const cls = !x.end ? 'active' : (x.durationMin > effLimit(x) ? 'long' : '');
+      return `<tr class="${cls}">
+        <td>${escapeHtml(x.name)}</td>
+        <td>${escapeHtml(x.comment)}</td>
+        <td>${fmtTime(x.start)}</td>
+        <td>${x.end ? fmtTime(x.end) : 'ще триває'}</td>
+        <td>${fmtDuration(x.durationMin)}</td>
+        <td>${escapeHtml(x.result)}</td>
+      </tr>`;
+    }).join('');
+
+  document.getElementById('csvBtn').onclick = () => {
+    const csvRows = [['Дія', 'Коментар', 'Початок', 'Кінець', 'Тривалість_хв', 'Результат']].concat(
+      rows.map(x => [x.name, x.comment || '', fmtTime(x.start), x.end ? fmtTime(x.end) : 'ще триває', x.durationMin || '', x.result || ''])
+    );
+    const csv = csvRows.map(row => row.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `zvit_komirnyk_${r.from}_${r.to}.csv`;
+    a.click();
+  };
+}
+
+async function renderAdminActionList() {
+  const app = document.getElementById('app');
+  const pw = sessionStorage.getItem('admin_pw');
+  app.innerHTML = `
+    <div class="card" style="max-width:600px;">
+      <h1>Список дій</h1>
+      ${adminTabsHtml('actions')}
+      <div class="add-action-row">
+        <input type="text" id="newActionName" placeholder="Нова дія">
+        <input type="text" id="newActionLimit" class="limit-field" placeholder="хв">
+        <button class="btn-start" id="addActionBtn" style="width:auto;">➕</button>
+      </div>
+      <div class="msg" id="msg"></div>
+      <div id="actionsList">Завантаження...</div>
+    </div>`;
+  wireAdminTabs();
+
+  document.getElementById('addActionBtn').onclick = async () => {
+    const name = document.getElementById('newActionName').value.trim();
+    const limitVal = document.getElementById('newActionLimit').value.trim();
+    const msg = document.getElementById('msg');
+    if (!name) { msg.className = 'msg error'; msg.textContent = 'Введи назву дії'; return; }
+    const res = await callApi({ action: 'addActionManual', password: pw, name, thresholdMin: limitVal === '' ? '' : Number(limitVal) });
+    if (res.success) { renderAdminActionList(); } else { msg.className = 'msg error'; msg.textContent = res.error || 'Помилка'; }
+  };
+
+  const list = await callApi({ action: 'getActionList' });
+  const container = document.getElementById('actionsList');
+  if (!list.length) { container.innerHTML = '<div class="msg">Список порожній</div>'; return; }
+  container.innerHTML = list.map(a => `
+    <div class="action-row">
+      <div class="aname">${escapeHtml(a.name)}</div>
+      <input type="text" class="limit-input" data-name="${escapeHtml(a.name)}" value="${a.thresholdMin == null ? '' : a.thresholdMin}" placeholder="хв">
+      <button class="del-btn" data-name="${escapeHtml(a.name)}" type="button">🗑</button>
+    </div>`).join('');
+
+  container.querySelectorAll('.limit-input').forEach(inp => {
+    inp.addEventListener('change', async () => {
+      await callApi({ action: 'setActionThreshold', password: pw, name: inp.dataset.name, thresholdMin: inp.value.trim() === '' ? '' : Number(inp.value) });
+    });
+  });
+  container.querySelectorAll('.del-btn').forEach(btn => {
+    btn.onclick = async () => {
+      if (!confirm(`Видалити дію "${btn.dataset.name}" зі списку?`)) return;
+      await callApi({ action: 'deleteAction', password: pw, name: btn.dataset.name });
+      renderAdminActionList();
+    };
+  });
+}
+
+// ---------- INIT ----------
+if (isAdmin) {
+  const savedPw = sessionStorage.getItem('admin_pw');
+  if (savedPw) { renderAdminReport(); } else { renderAdminLogin(); }
+} else {
+  document.getElementById('app').innerHTML = `<div class="card"><h1>Журнал дій</h1><div class="msg">Завантаження...</div></div>`;
+  loadStatus();
+}
+</script>
+</body>
+</html>
